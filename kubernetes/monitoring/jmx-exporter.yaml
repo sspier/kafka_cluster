@@ -1,0 +1,51 @@
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+rules:
+  # BrokerTopicMetrics includes RemoteCopyBytesPerSec, RemoteFetchBytesPerSec,
+  # RemoteCopyErrorsPerSec and RemoteFetchErrorsPerSec from Kafka's remote path.
+  - pattern: 'kafka.server<type=BrokerTopicMetrics, name=(.+)PerSec, topic=(.+)><>Count'
+    name: kafka_server_brokertopicmetrics_$1_total
+    type: COUNTER
+    labels:
+      topic: '$2'
+  - pattern: 'kafka.server<type=BrokerTopicMetrics, name=(.+)PerSec><>Count'
+    name: kafka_server_brokertopicmetrics_$1_total
+    type: COUNTER
+  - pattern: 'kafka.network<type=RequestMetrics, name=(.+), request=(.+)><>(Mean|95thPercentile|99thPercentile)'
+    name: kafka_network_requestmetrics_$1_$3
+    type: GAUGE
+    labels:
+      request: '$2'
+  - pattern: 'kafka.log<type=Log, name=(.+), topic=(.+), partition=(.+)><>Value'
+    name: kafka_log_$1
+    type: GAUGE
+    labels:
+      topic: '$2'
+      partition: '$3'
+  - pattern: 'kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+), (.+)=(.+)><>Value'
+    name: kafka_$1_$2_$3
+    type: GAUGE
+    labels:
+      '$4': '$5'
+      '$6': '$7'
+  - pattern: 'kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+)><>Value'
+    name: kafka_$1_$2_$3
+    type: GAUGE
+    labels:
+      '$4': '$5'
+  - pattern: 'kafka.(\w+)<type=(.+), name=(.+)><>Value'
+    name: kafka_$1_$2_$3
+    type: GAUGE
+  - pattern: 'kafka.(\w+)<type=(.+), name=(.+), (.+)=(.+)><>Count'
+    name: kafka_$1_$2_$3_total
+    type: COUNTER
+    labels:
+      '$4': '$5'
+  - pattern: 'kafka.(\w+)<type=(.+), name=(.+)><>Count'
+    name: kafka_$1_$2_$3_total
+    type: COUNTER
+  - pattern: 'kafka.server<type=raft-metrics><>(.+)'
+    name: kafka_raft_$1
+    type: GAUGE
+  # Preserve additional numeric metrics, including the plugin's JMX domain.
+  - pattern: '.*'

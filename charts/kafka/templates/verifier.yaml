@@ -1,0 +1,24 @@
+{{- if .Values.verifier.enabled -}}
+{{- $user := .Files.Get "files/verifier-user.json" | fromJson -}}
+{{- $_ := set $user "metadata" (include "kafka.metadata" (dict "root" . "name" "kafka-verifier" "keep" true "labels" (dict "strimzi.io/cluster" .Values.kafka.name)) | fromJson) -}}
+{{ $user | toYaml }}
+{{ printf "\n---\n" }}
+{{- $client := printf "bootstrap.servers=%s-kafka-bootstrap.%s.svc:9093\nsecurity.protocol=SSL\nssl.truststore.type=PEM\nssl.truststore.location=/opt/kafka/client/ca/ca.crt\nssl.keystore.type=PEM\nssl.keystore.location=/tmp/kafka-verifier-keystore.pem\nssl.endpoint.identification.algorithm=https\n" .Values.kafka.name .Release.Namespace -}}
+{{- $cm := dict "apiVersion" "v1" "kind" "ConfigMap" "metadata" (include "kafka.metadata" (dict "root" . "name" "kafka-verifier-config") | fromJson) "data" (dict "client.properties" $client) -}}
+{{ $cm | toYaml }}
+{{ printf "\n---\n" }}
+{{- $deployment := .Files.Get "files/verifier-deployment.json" | fromJson -}}
+{{- $_ := set $deployment "metadata" (include "kafka.metadata" (dict "root" . "name" "kafka-verifier" "labels" (dict "app" "kafka-verifier")) | fromJson) -}}
+{{- $pod := $deployment.spec.template.spec -}}
+{{- $_ := set $pod "serviceAccountName" (printf "%s-kafka" .Values.kafka.name) -}}
+{{- $_ := set $pod "automountServiceAccountToken" false -}}
+{{- $container := index $pod.containers 0 -}}
+{{- $_ := set $container "image" .Values.kafka.image -}}
+{{- $_ := set $container "imagePullPolicy" .Values.kafka.imagePullPolicy -}}
+{{- $_ := set $container "resources" .Values.verifier.resources -}}
+{{- $_ := set $container "env" ((include "kafka.awsEnv" . | fromJson).items) -}}
+{{- $_ := set $container "command" (list "/bin/bash" "-ec" "cat /opt/kafka/client/user/user.key /opt/kafka/client/user/user.crt > /tmp/kafka-verifier-keystore.pem; chmod 600 /tmp/kafka-verifier-keystore.pem; exec sleep infinity") -}}
+{{- $caVolume := index $pod.volumes 1 -}}
+{{- $_ := set $caVolume.secret "secretName" (printf "%s-cluster-ca-cert" .Values.kafka.name) -}}
+{{ $deployment | toYaml }}
+{{- end }}

@@ -1,0 +1,11 @@
+cluster_name         = "existing-eks-cluster"
+aws_region           = "us-east-1"
+namespace            = "kafka"
+service_account_name = "kafka-kafka"
+bucket_name          = "replace-with-a-globally-unique-kafka-bucket"
+s3_prefix            = "kafka"
+enable_versioning    = false
+
+tags = {
+  Environment = "production"
+}

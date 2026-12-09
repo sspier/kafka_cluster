@@ -1,0 +1,104 @@
+name: kafka-cluster
+x-kafka-environment: &kafka-environment
+  KAFKA_BROKER_COUNT: ${KAFKA_BROKER_COUNT:-3}
+  KAFKA_CLUSTER_ID: ${KAFKA_CLUSTER_ID:-MkU3OEVBNTcwNTJENDM2Qk}
+  KAFKA_HOST_ADDRESS: ${KAFKA_HOST_ADDRESS:-localhost}
+  KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xms1g -Xmx1g}
+  TIERED_STORAGE_ENABLED: ${TIERED_STORAGE_ENABLED:-true}
+  S3_BUCKET: ${S3_BUCKET:-kafka-tiered-storage}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_PREFIX: ${S3_PREFIX:-kafka}
+  LOCAL_S3_ENDPOINT: ${LOCAL_S3_ENDPOINT:-http://minio:9000}
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+  KAFKA_LOCAL_RETENTION_BYTES: ${KAFKA_LOCAL_RETENTION_BYTES:-10737418240}
+  KAFKA_LOCAL_RETENTION_MS: ${KAFKA_LOCAL_RETENTION_MS:-86400000}
+  KAFKA_RETENTION_BYTES: ${KAFKA_RETENTION_BYTES:-107374182400}
+  KAFKA_RETENTION_MS: ${KAFKA_RETENTION_MS:-604800000}
+  RSM_CHUNK_SIZE: ${RSM_CHUNK_SIZE:-4194304}
+  RSM_CACHE_DIR: ${RSM_CACHE_DIR:-/tmp/tiered-cache}
+  RSM_CACHE_BYTES: ${RSM_CACHE_BYTES:-1073741824}
+  RSM_UPLOAD_BYTES_PER_SECOND: ${RSM_UPLOAD_BYTES_PER_SECOND:-104857600}
+  REMOTE_LOG_TASK_INTERVAL_MS: ${REMOTE_LOG_TASK_INTERVAL_MS:-30000}
+  KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: ${KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS:-30000}
+  KAFKA_LOG_DELETE_DELAY_MS: ${KAFKA_LOG_DELETE_DELAY_MS:-60000}
+x-kafka: &kafka
+  image: ${KAFKA_LOCAL_IMAGE:-kafka-tiered:4.3.1-rsm1.1.1}
+  restart: unless-stopped
+  stop_grace_period: 90s
+  healthcheck:
+    test: [CMD, env, 'KAFKA_HEAP_OPTS=-Xms64m -Xmx128m', /opt/kafka/bin/kafka-broker-api-versions.sh, --bootstrap-server, localhost:9092]
+    interval: 15s
+    timeout: 12s
+    retries: 20
+    start_period: 60s
+  networks: [kafka]
+services:
+  kafka-1:
+    <<: *kafka
+    build:
+      context: ..
+      dockerfile: docker/kafka/Dockerfile
+      target: local
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: '1'
+      KAFKA_HOST_PORT: '19092'
+    ports: ['${KAFKA_HOST_BIND:-127.0.0.1}:19092:9094', '${KAFKA_HOST_BIND:-127.0.0.1}:19404:9404']
+    volumes: [kafka-1:/var/lib/kafka/data]
+  kafka-2:
+    <<: *kafka
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: '2'
+      KAFKA_HOST_PORT: '29092'
+    ports: ['${KAFKA_HOST_BIND:-127.0.0.1}:29092:9094', '${KAFKA_HOST_BIND:-127.0.0.1}:29404:9404']
+    volumes: [kafka-2:/var/lib/kafka/data]
+  kafka-3:
+    <<: *kafka
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: '3'
+      KAFKA_HOST_PORT: '39092'
+    ports: ['${KAFKA_HOST_BIND:-127.0.0.1}:39092:9094', '${KAFKA_HOST_BIND:-127.0.0.1}:39404:9404']
+    volumes: [kafka-3:/var/lib/kafka/data]
+  minio:
+    profiles: [tiered]
+    image: kafka-minio:RELEASE.2025-10-15T17-29-55Z
+    build:
+      context: ..
+      dockerfile: docker/minio/Dockerfile
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+      MINIO_REGION_NAME: ${S3_REGION:-us-east-1}
+    ports: ['${KAFKA_HOST_BIND:-127.0.0.1}:9000:9000']
+    volumes: [minio:/data]
+    networks: [kafka]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://localhost:9000/minio/health/ready]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  minio-init:
+    profiles: [tiered]
+    image: ${KAFKA_LOCAL_IMAGE:-kafka-tiered:4.3.1-rsm1.1.1}
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-}
+      AWS_REGION: ${S3_REGION:-us-east-1}
+    entrypoint: [java, -cp, '/opt/kafka/libs/*:/opt/kafka/plugins/tiered-storage/*:/opt/kafka/verification', StorageProbe]
+    command: [init, '${S3_BUCKET:-kafka-tiered-storage}', '${S3_REGION:-us-east-1}', '${S3_PREFIX:-kafka}/', '${LOCAL_S3_ENDPOINT:-http://minio:9000}']
+    networks: [kafka]
+networks:
+  kafka:
+    driver: bridge
+volumes:
+  kafka-1:
+  kafka-2:
+  kafka-3:
+  minio:

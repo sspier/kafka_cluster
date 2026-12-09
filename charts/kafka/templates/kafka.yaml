@@ -1,0 +1,48 @@
+{{- $kafka := .Files.Get "files/kafka.json" | fromJson -}}
+{{- $_ := set $kafka "metadata" (include "kafka.metadata" (dict "root" . "name" .Values.kafka.name "keep" true) | fromJson) -}}
+{{- $spec := $kafka.spec.kafka -}}
+{{- $_ := set $spec "version" .Values.kafka.version -}}
+{{- $_ := set $spec "metadataVersion" .Values.kafka.metadataVersion -}}
+{{- $_ := set $spec "image" .Values.kafka.image -}}
+{{- if eq .Values.deploymentMode "local" -}}{{- $_ := unset $spec "rack" -}}{{- end -}}
+{{- $config := dict -}}
+{{- range $line := splitList "\n" (.Files.Get "files/broker.properties") -}}
+{{- $line = trim $line -}}
+{{- if and $line (not (hasPrefix "#" $line)) -}}
+{{- $entry := splitList "=" $line -}}
+{{- $key := first $entry -}}
+{{- $value := rest $entry | join "=" -}}
+{{- if or $.Values.tieredStorage.enabled (not (hasPrefix "rlmm.config." $key)) -}}
+{{- if or (eq $value "true") (eq $value "false") -}}
+{{- $_ := set $config $key (eq $value "true") -}}
+{{- else if regexMatch "^-?[0-9]+$" $value -}}
+{{- $_ := set $config $key (int64 $value) -}}
+{{- else -}}{{- $_ := set $config $key $value -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $config "log.local.retention.bytes" (int64 .Values.kafka.retention.localBytes) -}}
+{{- $_ := set $config "log.local.retention.ms" (int64 .Values.kafka.retention.localMs) -}}
+{{- $_ := set $config "log.retention.bytes" (int64 .Values.kafka.retention.totalBytes) -}}
+{{- $_ := set $config "log.retention.ms" (int64 .Values.kafka.retention.totalMs) -}}
+{{- $_ := set $config "log.retention.check.interval.ms" (int64 .Values.kafka.retention.checkIntervalMs) -}}
+{{- $_ := set $config "log.segment.delete.delay.ms" (int64 .Values.kafka.retention.deleteDelayMs) -}}
+{{- if .Values.tieredStorage.enabled -}}
+{{- $_ := set $config "remote.log.manager.task.interval.ms" (int64 .Values.tieredStorage.taskIntervalMs) -}}
+{{- $rsm := dict "storage.backend.class" "io.aiven.kafka.tieredstorage.storage.s3.S3Storage" "storage.s3.bucket.name" .Values.tieredStorage.bucket "storage.s3.region" .Values.tieredStorage.region "key.prefix" (printf "%s/" .Values.tieredStorage.prefix) "chunk.size" (printf "%d" (int64 .Values.tieredStorage.chunkBytes)) "upload.rate.limit.bytes.per.second" (printf "%d" (int64 .Values.tieredStorage.uploadBytesPerSecond)) "fetch.chunk.cache.class" "io.aiven.kafka.tieredstorage.fetch.cache.DiskChunkCache" "fetch.chunk.cache.path" .Values.tieredStorage.cachePath "fetch.chunk.cache.size" (printf "%d" (int64 .Values.tieredStorage.cacheBytes)) -}}
+{{- if eq (include "kafka.localMinio" .) "true" -}}
+{{- $_ := set $rsm "storage.s3.endpoint.url" (printf "http://%s-minio:9000" .Values.kafka.name) -}}
+{{- $_ := set $rsm "storage.s3.path.style.access.enabled" "true" -}}
+{{- end -}}
+{{- $_ := set $spec "tieredStorage" (dict "type" "custom" "remoteStorageManager" (dict "className" "io.aiven.kafka.tieredstorage.RemoteStorageManager" "classPath" "/opt/kafka/plugins/tiered-storage/*" "config" $rsm)) -}}
+{{- end -}}
+{{- $_ := set $spec "config" $config -}}
+{{- if .Values.metrics.enabled -}}
+{{- $_ := set $spec.metricsConfig.valueFrom.configMapKeyRef "name" (printf "%s-metrics" .Values.kafka.name) -}}
+{{- else -}}{{- $_ := unset $spec "metricsConfig" -}}{{- end -}}
+{{- if .Values.external.enabled -}}
+{{- $annotations := dict "service.beta.kubernetes.io/aws-load-balancer-scheme" "internal" "service.beta.kubernetes.io/aws-load-balancer-nlb-target-type" "ip" -}}
+{{- $listener := dict "name" "external" "port" 9094 "type" "loadbalancer" "tls" true "authentication" (dict "type" "tls") "configuration" (dict "class" "service.k8s.aws/nlb" "allocateLoadBalancerNodePorts" false "loadBalancerSourceRanges" .Values.external.allowedCidrs "bootstrap" (dict "annotations" $annotations) "perBrokerAnnotationsTemplate" $annotations) -}}
+{{- $_ := set $spec "listeners" (append $spec.listeners $listener) -}}
+{{- end -}}
+{{ $kafka | toYaml }}

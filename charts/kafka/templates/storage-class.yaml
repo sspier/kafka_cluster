@@ -1,0 +1,7 @@
+{{- if .Values.storageClass.create -}}
+{{- $sc := .Files.Get "files/gp3.json" | fromJson -}}
+{{- $_ := set $sc.metadata "name" .Values.kafka.storageClass -}}
+{{- $_ := set $sc.metadata "labels" (include "kafka.labels" . | fromJson) -}}
+{{- $_ := set $sc.metadata "annotations" (dict "helm.sh/resource-policy" "keep") -}}
+{{ $sc | toYaml }}
+{{- end }}

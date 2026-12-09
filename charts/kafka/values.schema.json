@@ -1,0 +1,663 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "deploymentMode": {
+      "type": "string",
+      "enum": [
+        "eks",
+        "local"
+      ]
+    },
+    "strimziVersion": {
+      "type": "string",
+      "const": "1.2.0"
+    },
+    "aivenRsmVersion": {
+      "type": "string",
+      "const": "1.1.1"
+    },
+    "kafka": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$",
+          "maxLength": 40
+        },
+        "version": {
+          "type": "string",
+          "const": "4.3.1"
+        },
+        "metadataVersion": {
+          "type": "string",
+          "const": "4.3-IV0"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "(@sha256:[a-f0-9]{64}|:[A-Za-z0-9_][A-Za-z0-9_.-]*)$"
+        },
+        "imagePullPolicy": {
+          "type": "string",
+          "enum": [
+            "IfNotPresent",
+            "Always",
+            "Never"
+          ]
+        },
+        "combinedRoles": {
+          "type": "boolean"
+        },
+        "storageClass": {
+          "type": "string",
+          "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+        },
+        "brokers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "replicas": {
+              "type": "integer",
+              "minimum": 1,
+              "const": 3
+            },
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                }
+              },
+              "required": [
+                "size"
+              ]
+            },
+            "resources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requests": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "cpu": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                    },
+                    "memory": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                    }
+                  },
+                  "required": [
+                    "cpu",
+                    "memory"
+                  ]
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "cpu": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                    },
+                    "memory": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                    }
+                  },
+                  "required": [
+                    "cpu",
+                    "memory"
+                  ]
+                }
+              },
+              "required": [
+                "requests",
+                "limits"
+              ]
+            },
+            "heap": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*[kKmMgG]$"
+            }
+          },
+          "required": [
+            "replicas",
+            "storage",
+            "resources",
+            "heap"
+          ]
+        },
+        "controllers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "replicas": {
+              "type": "integer",
+              "minimum": 1,
+              "const": 3
+            },
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "size": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                }
+              },
+              "required": [
+                "size"
+              ]
+            },
+            "resources": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requests": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "cpu": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                    },
+                    "memory": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                    }
+                  },
+                  "required": [
+                    "cpu",
+                    "memory"
+                  ]
+                },
+                "limits": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "cpu": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                    },
+                    "memory": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                    }
+                  },
+                  "required": [
+                    "cpu",
+                    "memory"
+                  ]
+                }
+              },
+              "required": [
+                "requests",
+                "limits"
+              ]
+            },
+            "heap": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*[kKmMgG]$"
+            }
+          },
+          "required": [
+            "replicas",
+            "storage",
+            "resources",
+            "heap"
+          ]
+        },
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "localBytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "localMs": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "totalBytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "totalMs": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "checkIntervalMs": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "deleteDelayMs": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "localBytes",
+            "localMs",
+            "totalBytes",
+            "totalMs",
+            "checkIntervalMs",
+            "deleteDelayMs"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "metadataVersion",
+        "image",
+        "imagePullPolicy",
+        "combinedRoles",
+        "storageClass",
+        "brokers",
+        "controllers",
+        "retention"
+      ]
+    },
+    "storageClass": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "create"
+      ]
+    },
+    "scheduling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hostnameAntiAffinity": {
+          "type": "string",
+          "enum": [
+            "required",
+            "preferred"
+          ]
+        },
+        "zoneSpread": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hostnameAntiAffinity",
+        "zoneSpread"
+      ]
+    },
+    "tieredStorage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "bucket": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string"
+        },
+        "chunkBytes": {
+          "type": "integer"
+        },
+        "uploadBytesPerSecond": {
+          "type": "integer"
+        },
+        "cachePath": {
+          "type": "string"
+        },
+        "cacheBytes": {
+          "type": "integer"
+        },
+        "taskIntervalMs": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "enabled",
+        "bucket",
+        "region",
+        "prefix",
+        "chunkBytes",
+        "uploadBytesPerSecond",
+        "cachePath",
+        "cacheBytes",
+        "taskIntervalMs"
+      ]
+    },
+    "minio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "(@sha256:[a-f0-9]{64}|:[A-Za-z0-9_][A-Za-z0-9_.-]*)$"
+        },
+        "imagePullPolicy": {
+          "type": "string",
+          "enum": [
+            "IfNotPresent",
+            "Always",
+            "Never"
+          ]
+        },
+        "existingSecret": {
+          "type": "string",
+          "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$",
+          "maxLength": 253
+        },
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "size": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+            },
+            "class": {
+              "type": "string",
+              "pattern": "^$|^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+            }
+          },
+          "required": [
+            "size",
+            "class"
+          ]
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                },
+                "memory": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                }
+              },
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                },
+                "memory": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                }
+              },
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            }
+          },
+          "required": [
+            "requests",
+            "limits"
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "image",
+        "imagePullPolicy",
+        "existingSecret",
+        "storage",
+        "resources"
+      ]
+    },
+    "external": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "allowedCidrs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}/([0-9]|[12][0-9]|3[0-2])$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "enabled",
+        "allowedCidrs"
+      ]
+    },
+    "verifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requests": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                },
+                "memory": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                }
+              },
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            },
+            "limits": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cpu": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?|[1-9][0-9]*m)$"
+                },
+                "memory": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+                }
+              },
+              "required": [
+                "cpu",
+                "memory"
+              ]
+            }
+          },
+          "required": [
+            "requests",
+            "limits"
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "resources"
+      ]
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "serviceMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "enabled",
+            "labels"
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "serviceMonitor"
+      ]
+    }
+  },
+  "required": [
+    "deploymentMode",
+    "strimziVersion",
+    "aivenRsmVersion",
+    "kafka",
+    "storageClass",
+    "scheduling",
+    "tieredStorage",
+    "minio",
+    "external",
+    "verifier",
+    "metrics"
+  ],
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Pinned Kafka/Strimzi application chart values",
+  "description": "Unknown values are rejected to prevent configuration typos. Cross-field safety checks also run in templates.",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "external": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "external": {
+            "properties": {
+              "allowedCidrs": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tieredStorage": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "tieredStorage": {
+            "properties": {
+              "bucket": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9][a-z0-9.-]*[a-z0-9]$"
+              },
+              "region": {
+                "type": "string",
+                "minLength": 3
+              },
+              "prefix": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+              },
+              "chunkBytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "uploadBytesPerSecond": {
+                "type": "integer",
+                "minimum": 1048576
+              },
+              "cachePath": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "cacheBytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "taskIntervalMs": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
