@@ -1,0 +1,55 @@
+{{- if eq (include "kafka.localMinio" .) "true" -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-minio-init" .Values.kafka.name | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "kafka.labels" . | fromJson | toYaml | nindent 4 }}
+  annotations:
+    # Run after MinIO becomes ready when the release is installed with --wait.
+    # No pre-install hook waits on workloads that have not been created yet.
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: kafka-minio-init
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: bucket-init
+          image: {{ .Values.kafka.image | quote }}
+          imagePullPolicy: {{ .Values.kafka.imagePullPolicy }}
+          command: [java]
+          args:
+            - -Xms32m
+            - -Xmx256m
+            - -cp
+            - /opt/kafka/libs/*:/opt/kafka/plugins/tiered-storage/*:/opt/kafka/verification
+            - StorageProbe
+            - init
+            - {{ .Values.tieredStorage.bucket | quote }}
+            - {{ .Values.tieredStorage.region | quote }}
+            - {{ printf "%s/" .Values.tieredStorage.prefix | quote }}
+            - {{ printf "http://%s-minio:9000" .Values.kafka.name | quote }}
+          env:
+            {{- (include "kafka.awsEnv" . | fromJson).items | toYaml | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+{{- end }}

@@ -1,0 +1,29 @@
+{
+  "apiVersion": "kafka.strimzi.io/v1",
+  "kind": "Kafka",
+  "metadata": {"name": "kafka", "namespace": "kafka"},
+  "spec": {
+    "kafka": {
+      "version": "4.3.1",
+      "metadataVersion": "4.3-IV0",
+      "listeners": [
+        {"name": "internal", "port": 9092, "type": "internal", "tls": true, "authentication": {"type": "tls"}},
+        {"name": "client", "port": 9093, "type": "internal", "tls": true, "authentication": {"type": "tls"}}
+      ],
+      "authorization": {"type": "simple"},
+      "rack": {"type": "topology-label", "topologyKey": "topology.kubernetes.io/zone"},
+      "config": {},
+      "livenessProbe": {"initialDelaySeconds": 60, "timeoutSeconds": 5, "failureThreshold": 6},
+      "readinessProbe": {"initialDelaySeconds": 30, "timeoutSeconds": 5, "failureThreshold": 6},
+      "metricsConfig": {
+        "type": "jmxPrometheusExporter",
+        "valueFrom": {"configMapKeyRef": {"name": "kafka-metrics", "key": "kafka-metrics-config.yml"}}
+      },
+      "template": {
+        "podDisruptionBudget": {"maxUnavailable": 1},
+        "serviceAccount": {"metadata": {"labels": {"app.kubernetes.io/part-of": "kafka-cluster"}}}
+      }
+    },
+    "entityOperator": {"topicOperator": {}, "userOperator": {}}
+  }
+}

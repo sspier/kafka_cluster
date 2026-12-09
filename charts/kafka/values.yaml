@@ -1,0 +1,97 @@
+# Install the Strimzi 1.2.0 operator separately, watching the release namespace.
+# These defaults target an existing EKS cluster. See values-local.yaml for local
+# Kubernetes. This chart does not create an EKS cluster, IAM role, or S3 bucket.
+deploymentMode: eks
+strimziVersion: "1.2.0"
+aivenRsmVersion: "1.1.1"
+
+kafka:
+  name: kafka
+  version: "4.3.1"
+  metadataVersion: "4.3-IV0"
+  # Required: build docker/kafka/Dockerfile target strimzi, then use a versioned
+  # immutable registry tag or sha256 digest. Never use the local Apache target.
+  image: ""
+  imagePullPolicy: IfNotPresent
+  # Only supported in local mode. Exactly three nodes serve both roles there.
+  combinedRoles: false
+  storageClass: kafka-gp3
+  brokers:
+    replicas: 3
+    storage:
+      size: 100Gi
+    resources:
+      requests: {cpu: "2", memory: 4Gi}
+      limits: {cpu: "4", memory: 8Gi}
+    heap: 2g
+  controllers:
+    replicas: 3
+    storage:
+      size: 20Gi
+    resources:
+      requests: {cpu: 500m, memory: 2Gi}
+      limits: {cpu: "2", memory: 4Gi}
+    heap: 1g
+  retention:
+    localBytes: 10737418240
+    localMs: 86400000
+    totalBytes: 107374182400
+    totalMs: 604800000
+    checkIntervalMs: 30000
+    deleteDelayMs: 60000
+
+storageClass:
+  # The gp3 class is cluster scoped. Disable creation to use an existing class.
+  create: true
+
+scheduling:
+  hostnameAntiAffinity: required
+  zoneSpread: true
+
+tieredStorage:
+  enabled: true
+  bucket: kafka-tiered-storage
+  region: us-east-1
+  # A unique literal prefix for this Kafka cluster, without a trailing slash.
+  prefix: kafka
+  chunkBytes: 4194304
+  uploadBytesPerSecond: 104857600
+  # The image startup wrapper creates this after the data volume is mounted.
+  # Strimzi /tmp is a tiny memory volume and must not hold the chunk cache.
+  cachePath: /var/lib/kafka/data-0/tiered-cache
+  cacheBytes: 1073741824
+  taskIntervalMs: 30000
+
+minio:
+  enabled: false
+  # Source-built by docker/minio/Dockerfile. Load it into local Kubernetes.
+  image: kafka-minio:RELEASE.2025-10-15T17-29-55Z
+  imagePullPolicy: IfNotPresent
+  # An existing Secret with keys root-user and root-password. The chart never
+  # embeds secret values or creates static AWS credentials for EKS.
+  existingSecret: ""
+  storage:
+    size: 20Gi
+    # Empty selects the local cluster's default StorageClass.
+    class: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+
+external:
+  enabled: false
+  # Mandatory if enabled; private AWS NLB only, with mutual TLS on port 9094.
+  allowedCidrs: []
+
+verifier:
+  enabled: true
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "2", memory: 1Gi}
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: false
+    # Prometheus selectors often require a release label, set it here.
+    labels: {}

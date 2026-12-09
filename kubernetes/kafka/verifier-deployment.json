@@ -1,0 +1,35 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {"name": "kafka-verifier", "namespace": "kafka", "labels": {"app": "kafka-verifier"}},
+  "spec": {
+    "replicas": 1,
+    "selector": {"matchLabels": {"app": "kafka-verifier"}},
+    "template": {
+      "metadata": {"labels": {"app": "kafka-verifier"}},
+      "spec": {
+        "serviceAccountName": "kafka-kafka",
+        "securityContext": {"runAsNonRoot": true, "runAsUser": 1001, "fsGroup": 1001, "seccompProfile": {"type": "RuntimeDefault"}},
+        "containers": [
+          {
+            "name": "verifier",
+            "command": ["/bin/bash", "-ec", "exec sleep infinity"],
+            "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}},
+            "resources": {"requests": {"cpu": "100m", "memory": "256Mi"}, "limits": {"cpu": "2", "memory": "1Gi"}},
+            "readinessProbe": {"exec": {"command": ["/bin/bash", "-ec", "test -r /opt/kafka/verification/client.properties && test -r /opt/kafka/client/user/user.key"]}, "initialDelaySeconds": 2, "periodSeconds": 5},
+            "volumeMounts": [
+              {"name": "client-config", "mountPath": "/opt/kafka/verification/client.properties", "subPath": "client.properties", "readOnly": true},
+              {"name": "cluster-ca", "mountPath": "/opt/kafka/client/ca", "readOnly": true},
+              {"name": "client-user", "mountPath": "/opt/kafka/client/user", "readOnly": true}
+            ]
+          }
+        ],
+        "volumes": [
+          {"name": "client-config", "configMap": {"name": "kafka-verifier-config"}},
+          {"name": "cluster-ca", "secret": {"secretName": "kafka-cluster-ca-cert", "defaultMode": 288, "items": [{"key": "ca.crt", "path": "ca.crt"}]}},
+          {"name": "client-user", "secret": {"secretName": "kafka-verifier", "defaultMode": 288, "items": [{"key": "user.crt", "path": "user.crt"}, {"key": "user.key", "path": "user.key"}]}}
+        ]
+      }
+    }
+  }
+}

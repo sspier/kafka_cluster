@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.cache/
+.artifacts/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+terraform.tfvars
+*.auto.tfvars
+*.pem
+*.key
+*.crt
+__pycache__/
+*.pyc
+*.class

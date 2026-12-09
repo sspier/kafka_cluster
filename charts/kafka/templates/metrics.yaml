@@ -1,0 +1,18 @@
+{{- if .Values.metrics.enabled -}}
+{{- $name := printf "%s-metrics" .Values.kafka.name -}}
+{{- $metadata := include "kafka.metadata" (dict "root" . "name" $name "keep" true "labels" (dict "app" "kafka-metrics")) | fromJson -}}
+{{- $cm := dict "apiVersion" "v1" "kind" "ConfigMap" "metadata" $metadata "data" (dict "kafka-metrics-config.yml" (.Files.Get "files/jmx-exporter.yaml")) -}}
+{{ $cm | toYaml }}
+{{ printf "\n---\n" }}
+{{- $service := dict "apiVersion" "v1" "kind" "Service" "metadata" $metadata "spec" (dict "selector" (dict "strimzi.io/cluster" .Values.kafka.name "strimzi.io/name" (printf "%s-kafka" .Values.kafka.name)) "ports" (list (dict "name" "metrics" "port" 9404 "targetPort" "tcp-prometheus"))) -}}
+{{ $service | toYaml }}
+{{- if .Values.metrics.serviceMonitor.enabled }}
+{{ printf "\n---\n" }}
+{{- $monitor := .Files.Get "files/service-monitor.json" | fromJson -}}
+{{- $labels := merge (.Values.metrics.serviceMonitor.labels | deepCopy) (dict "app.kubernetes.io/part-of" "kafka-cluster") -}}
+{{- $_ := set $monitor "metadata" (include "kafka.metadata" (dict "root" . "name" $name "labels" $labels) | fromJson) -}}
+{{- $_ := set $monitor.spec "namespaceSelector" (dict "matchNames" (list .Release.Namespace)) -}}
+{{- $_ := set $monitor.spec.selector "matchLabels" (dict "app" "kafka-metrics" "app.kubernetes.io/instance" .Release.Name) -}}
+{{ $monitor | toYaml }}
+{{- end }}
+{{- end }}

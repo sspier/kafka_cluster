@@ -1,0 +1,34 @@
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+rules:
+  - pattern: 'kafka.server<type=BrokerTopicMetrics, name=(.+)PerSec, topic=(.+)><>Count'
+    name: kafka_server_brokertopicmetrics_$1_total
+    labels:
+      topic: '$2'
+    type: COUNTER
+  - pattern: 'kafka.server<type=BrokerTopicMetrics, name=(.+)PerSec><>Count'
+    name: kafka_server_brokertopicmetrics_$1_total
+    type: COUNTER
+  - pattern: 'kafka.server<type=ReplicaManager, name=(.+)><>Value'
+    name: kafka_server_replicamanager_$1
+    type: GAUGE
+  - pattern: 'kafka.network<type=RequestMetrics, name=(.+), request=(.+)><>(Count|Mean|95thPercentile|99thPercentile)'
+    name: kafka_network_requestmetrics_$1_$3
+    labels:
+      request: '$2'
+  - pattern: 'kafka.log<type=Log, name=Size, topic=(.+), partition=(.+)><>Value'
+    name: kafka_log_partition_size_bytes
+    labels:
+      topic: '$1'
+      partition: '$2'
+    type: GAUGE
+  - pattern: 'kafka.server<type=KafkaServer, name=BrokerState><>Value'
+    name: kafka_server_broker_state
+    type: GAUGE
+  - pattern: 'kafka.server<type=RemoteLogManager, name=(.+)><>(.+)'
+    name: kafka_server_remote_log_$1_$2
+  - pattern: 'io.aiven.kafka.tieredstorage<(.+)><>(.+)'
+    name: aiven_tiered_storage_$2
+    labels:
+      mbean: '$1'
+  - pattern: '.*'

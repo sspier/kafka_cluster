@@ -1,0 +1,9 @@
+# Pin the chart to 1.2.0 in scripts/eks.sh. watchNamespaces is supplied there.
+watchAnyNamespace: false
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

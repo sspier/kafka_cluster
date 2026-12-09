@@ -1,0 +1,10 @@
+{
+  "kafka": "4.3.1",
+  "strimzi": "1.2.0",
+  "aiven_rsm": "1.1.1",
+  "jmx_exporter": "1.6.0",
+  "minio": "RELEASE.2025-10-15T17-29-55Z",
+  "golang": "1.24.8-alpine3.22",
+  "alpine": "3.22.2",
+  "aws_provider": "6.38.0"
+}

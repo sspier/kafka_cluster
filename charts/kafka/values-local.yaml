@@ -1,0 +1,27 @@
+# Local Kubernetes requires at least 8 GiB assigned to the cluster. Nothing in
+# this profile creates a cluster or modifies the existing Docker Compose stack.
+deploymentMode: local
+kafka:
+  image: kafka-tiered-strimzi:4.3.1-rsm1.1.1-strimzi1.2.0
+  combinedRoles: true
+  storageClass: ""
+  brokers:
+    storage:
+      size: 10Gi
+    resources:
+      requests: {cpu: 500m, memory: 1Gi}
+      limits: {cpu: "2", memory: 2Gi}
+    heap: 512m
+storageClass:
+  create: false
+scheduling:
+  hostnameAntiAffinity: preferred
+  zoneSpread: false
+tieredStorage:
+  cacheBytes: 134217728
+minio:
+  enabled: true
+  # Set this to a Secret already created in the Helm release namespace.
+  existingSecret: ""
+  storage:
+    size: 10Gi

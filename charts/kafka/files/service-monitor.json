@@ -1,0 +1,9 @@
+{
+  "apiVersion": "monitoring.coreos.com/v1",
+  "kind": "ServiceMonitor",
+  "metadata": {"name": "kafka-metrics", "namespace": "kafka", "labels": {"app.kubernetes.io/part-of": "kafka-cluster"}},
+  "spec": {
+    "selector": {"matchLabels": {"app": "kafka-metrics"}},
+    "endpoints": [{"port": "metrics", "interval": "30s", "scrapeTimeout": "10s"}]
+  }
+}

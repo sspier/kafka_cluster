@@ -1,0 +1,26 @@
+Kafka {{ .Values.kafka.version }} resources have been submitted to Strimzi {{ .Values.strimziVersion }}.
+Wait for the operator to reconcile them:
+
+  kubectl --namespace {{ .Release.Namespace }} wait kafka/{{ .Values.kafka.name }} --for=condition=Ready --timeout=900s
+{{ if .Values.verifier.enabled }}
+  kubectl --namespace {{ .Release.Namespace }} rollout status deployment/kafka-verifier --timeout=900s
+{{ end }}
+{{ if eq .Values.deploymentMode "eks" }}
+S3 credentials come from EKS Pod Identity on ServiceAccount {{ .Values.kafka.name }}-kafka.
+Provision the association and bucket separately with the existing Terraform.
+{{ else }}
+Local Kubernetes needs at least 8 GiB of cluster memory and locally loaded custom
+Strimzi and MinIO images. Docker Compose remains a separate deployment.
+{{ end }}
+{{ if .Values.tieredStorage.enabled }}
+Tiered storage is available for explicitly configured topics; it does not turn
+remote.storage.enable on for every topic. Use the repository verification tools.
+{{ end }}
+DATA RETENTION: helm uninstall leaves Kafka, KafkaNodePools, their persistent
+claims, and supporting metrics resources in place. In local tiered mode it also
+leaves MinIO and its PVC/service running. Uninstall does not stop these workloads.
+Delete retained resources and data only through a deliberate cleanup procedure.
+
+Avoid --atomic and automatic rollback on initial installation. Review rendered
+manifests before applying, and inspect Strimzi status before a manual rollback.
+This chart cannot adopt resources already managed by kubectl or another release.

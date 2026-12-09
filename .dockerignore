@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+.cache
+.artifacts
+terraform
+docs
+**/__pycache__
+**/.terraform
+**/*.tfstate*

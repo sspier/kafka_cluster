@@ -1,0 +1,14 @@
+apiVersion: v2
+name: kafka
+description: Kafka 4.3.1 with Strimzi 1.2.0 and optional Aiven tiered storage
+type: application
+version: 0.1.0
+appVersion: "4.3.1"
+home: https://strimzi.io/
+keywords:
+  - kafka
+  - strimzi
+  - tiered-storage
+annotations:
+  kafka.example/strimzi-version: "1.2.0"
+  kafka.example/aiven-rsm-version: "1.1.1"

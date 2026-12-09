@@ -1,0 +1,36 @@
+{{- $root := . -}}
+{{- $pools := list "controllers" "brokers" -}}
+{{- if .Values.kafka.combinedRoles -}}{{- $pools = list "brokers" -}}{{- end -}}
+{{- range $index, $name := $pools -}}
+{{- $settings := index $root.Values.kafka $name -}}
+{{- $role := ternary "broker" "controller" (eq $name "brokers") -}}
+{{- $pool := $root.Files.Get "files/node-pool.json" | fromJson -}}
+{{- $_ := set $pool "metadata" (include "kafka.metadata" (dict "root" $root "name" $name "keep" true "labels" (dict "strimzi.io/cluster" $root.Values.kafka.name)) | fromJson) -}}
+{{- $_ := set $pool.spec "replicas" $settings.replicas -}}
+{{- $roles := list $role -}}
+{{- if $root.Values.kafka.combinedRoles -}}{{- $roles = list "broker" "controller" -}}{{- end -}}
+{{- $_ := set $pool.spec "roles" $roles -}}
+{{- $volume := index $pool.spec.storage.volumes 0 -}}
+{{- $_ := set $volume "size" $settings.storage.size -}}
+{{- if $root.Values.kafka.storageClass -}}{{- $_ := set $volume "class" $root.Values.kafka.storageClass -}}{{- else -}}{{- $_ := unset $volume "class" -}}{{- end -}}
+{{- $_ := set $pool.spec "resources" $settings.resources -}}
+{{- $_ := set $pool.spec "jvmOptions" (dict "-Xms" $settings.heap "-Xmx" $settings.heap) -}}
+{{- $env := (include "kafka.awsEnv" $root | fromJson).items -}}
+{{- if and (eq $role "broker") $root.Values.tieredStorage.enabled -}}
+{{- $env = append $env (dict "name" "RSM_CACHE_DIR" "value" $root.Values.tieredStorage.cachePath) -}}
+{{- end -}}
+{{- $_ := set $pool.spec.template "kafkaContainer" (dict "env" $env) -}}
+{{- $labels := dict "strimzi.io/cluster" $root.Values.kafka.name (printf "strimzi.io/%s-role" $role) "true" -}}
+{{- $term := dict "topologyKey" "kubernetes.io/hostname" "labelSelector" (dict "matchLabels" $labels) -}}
+{{- $anti := dict -}}
+{{- if eq $root.Values.scheduling.hostnameAntiAffinity "required" -}}
+{{- $_ := set $anti "requiredDuringSchedulingIgnoredDuringExecution" (list $term) -}}
+{{- else -}}{{- $_ := set $anti "preferredDuringSchedulingIgnoredDuringExecution" (list (dict "weight" 100 "podAffinityTerm" $term)) -}}{{- end -}}
+{{- $_ := set $pool.spec.template.pod "affinity" (dict "podAntiAffinity" $anti) -}}
+{{- $_ := set $pool.spec.template.pod "securityContext" (dict "runAsNonRoot" true "fsGroup" 1001) -}}
+{{- if $root.Values.scheduling.zoneSpread -}}
+{{- $_ := set $pool.spec.template.pod "topologySpreadConstraints" (list (dict "maxSkew" 1 "topologyKey" "topology.kubernetes.io/zone" "whenUnsatisfiable" "DoNotSchedule" "labelSelector" (dict "matchLabels" $labels))) -}}
+{{- else -}}{{- $_ := unset $pool.spec.template.pod "topologySpreadConstraints" -}}{{- end -}}
+{{ if $index }}{{ printf "\n---\n" }}{{ end }}
+{{ $pool | toYaml }}
+{{ end }}

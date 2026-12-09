@@ -1,0 +1,82 @@
+{{- if eq (include "kafka.localMinio" .) "true" -}}
+{{- $name := printf "%s-minio" .Values.kafka.name -}}
+{{- $labels := dict "app.kubernetes.io/name" "minio" "app.kubernetes.io/instance" .Release.Name -}}
+{{- $metadata := include "kafka.metadata" (dict "root" . "name" $name "keep" true "labels" $labels) | fromJson -}}
+{{- $pvcSpec := dict "accessModes" (list "ReadWriteOnce") "resources" (dict "requests" (dict "storage" .Values.minio.storage.size)) -}}
+{{- if .Values.minio.storage.class -}}{{- $_ := set $pvcSpec "storageClassName" .Values.minio.storage.class -}}{{- end -}}
+{{ dict "apiVersion" "v1" "kind" "PersistentVolumeClaim" "metadata" $metadata "spec" $pvcSpec | toYaml }}
+{{ printf "\n---\n" }}
+{{ dict "apiVersion" "v1" "kind" "Service" "metadata" $metadata "spec" (dict "clusterIP" "None" "selector" $labels "ports" (list (dict "name" "s3" "port" 9000 "targetPort" "s3"))) | toYaml }}
+{{ printf "\n---\n" }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  {{- $metadata | toYaml | nindent 2 }}
+spec:
+  serviceName: {{ $name | quote }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- $labels | toYaml | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- $labels | toYaml | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: minio
+          image: {{ .Values.minio.image | quote }}
+          imagePullPolicy: {{ .Values.minio.imagePullPolicy }}
+          args: [server, /data]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          ports:
+            - name: s3
+              containerPort: 9000
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.minio.existingSecret | quote }}
+                  key: root-user
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.minio.existingSecret | quote }}
+                  key: root-password
+            - name: MINIO_REGION_NAME
+              value: {{ .Values.tieredStorage.region | quote }}
+            - name: MINIO_BROWSER
+              value: "off"
+          resources:
+            {{- .Values.minio.resources | toYaml | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /minio/health/ready, port: s3}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /minio/health/ready, port: s3}
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /minio/health/live, port: s3}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ $name | quote }}
+{{- end }}
