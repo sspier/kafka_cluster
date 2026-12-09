@@ -1,8 +1,10 @@
 """Checksum-verified release assembly; excludes optional Confluent integrations."""
 import hashlib
+import http.client
 import io
 import json
 from pathlib import Path
+import random
 import sys
 import tarfile
 import time
@@ -19,18 +21,35 @@ ARTIFACTS = {
     'slf4j-simple-2.0.17.jar': ('https://repo.maven.apache.org/maven2/org/slf4j/slf4j-simple/2.0.17/slf4j-simple-2.0.17.jar', 'ddfea59ac074c6d3e24ac2c38622d2d963895e17f70b38ed4bdae4d780be6964'),
 }
 
+ATTEMPTS = 7
+BASE_DELAY = 2
+MAX_DELAY = 60
+RETRYABLE_STATUS = (429, 500, 502, 503, 504)
+
+def retry_after(error):
+    """Seconds requested by a Retry-After header, if it holds a number."""
+    value = error.headers.get('Retry-After') if error.headers else None
+    try:
+        return max(0.0, float(value)) if value is not None else None
+    except ValueError:
+        return None  # HTTP-date form; fall back to exponential backoff
+
 def download(url):
-    for attempt in range(4):
+    for attempt in range(ATTEMPTS):
         try:
             with urllib.request.urlopen(url, timeout=120) as response:
                 return response.read()
-        except urllib.error.URLError as error:
-            if isinstance(error, urllib.error.HTTPError) and error.code not in (429, 500, 502, 503, 504):
+        except (urllib.error.URLError, http.client.IncompleteRead, ConnectionError, TimeoutError) as error:
+            if isinstance(error, urllib.error.HTTPError) and error.code not in RETRYABLE_STATUS:
                 raise
-            if attempt == 3:
-                raise RuntimeError(f'Pinned artifact download failed after four attempts: {url}') from error
-            print(f'Transient artifact download failure; retry {attempt+1}/3: {url}', flush=True)
-            time.sleep(2**(attempt+1))
+            if attempt == ATTEMPTS - 1:
+                raise RuntimeError(f'Pinned artifact download failed after {ATTEMPTS} attempts: {url}') from error
+            # Full-jitter exponential backoff, capped; honour the server's Retry-After when it asks for longer.
+            delay = random.uniform(0, min(MAX_DELAY, BASE_DELAY * 2**(attempt+1)))
+            if isinstance(error, urllib.error.HTTPError):
+                delay = max(delay, min(MAX_DELAY, retry_after(error) or 0))
+            print(f'Transient artifact download failure ({error}); retry {attempt+1}/{ATTEMPTS-1} in {delay:.1f}s: {url}', flush=True)
+            time.sleep(delay)
 
 def assemble(destination, cache=None):
     destination = Path(destination)
