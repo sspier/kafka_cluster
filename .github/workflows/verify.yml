@@ -1,7 +1,10 @@
 name: Verify Kafka repository
 
 on:
+  # Branches with a pull request are verified by the pull_request event;
+  # running on every branch push as well doubled CI and Maven Central traffic.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -90,6 +93,32 @@ jobs:
           path.write_text(content)
           path.chmod(0o600)
           PY
+      - name: Restore pinned build downloads
+        id: downloads-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/kafka-artifact-downloads
+          key: kafka-artifact-downloads-${{ hashFiles('docker/scripts/assemble-plugin.py') }}
+      - name: Fetch and checksum-verify build downloads
+        run: |
+          set -euo pipefail
+          # Cached files are SHA256-checked like fresh downloads; only misses hit the network.
+          python docker/scripts/assemble-plugin.py "$RUNNER_TEMP/assembled-check" ~/.cache/kafka-artifact-downloads
+      - name: Save pinned build downloads
+        if: steps.downloads-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/kafka-artifact-downloads
+          key: ${{ steps.downloads-cache.outputs.cache-primary-key }}
+      - name: Seed the image build's download cache
+        run: |
+          set -euo pipefail
+          # Fills the same BuildKit cache mount (id /download-cache) that
+          # docker/kafka/Dockerfile reads, so the image build skips the network.
+          docker build --quiet -f - ~/.cache/kafka-artifact-downloads <<'EOF'
+          FROM python:3.13.7-slim-bookworm@sha256:adafcc17694d715c905b4c7bebd96907a1fd5cf183395f0ebc4d3428bd22d92d
+          RUN --mount=type=cache,target=/download-cache,sharing=locked --mount=type=bind,target=/seed cp /seed/*.tgz /seed/*.jar /download-cache/
+          EOF
       - name: Build checksum-verified Kafka and MinIO images
         run: |
           set -euo pipefail
