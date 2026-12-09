@@ -61,7 +61,9 @@ def assemble(destination, cache=None):
         cached = Path(cache) / name if cache else None
         if cached and cached.exists():
             data = cached.read_bytes()
+            print(f'Using cached {name}', flush=True)
         else:
+            print(f'Downloading {name}', flush=True)
             data = download(url)
         if hashlib.sha256(data).hexdigest() != expected:
             raise RuntimeError(f'{name}: SHA256 mismatch; refusing build')
